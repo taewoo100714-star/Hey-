@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>운동 루틴 트래커</title>
+<style>
+  :root {
+    --bg:#0f172a;        /* slate-900 */
+    --panel:#111827;     /* gray-900 */
+    --ink:#e5e7eb;       /* gray-200 */
+    --muted:#9ca3af;     /* gray-400 */
+    --accent:#22c55e;    /* green-500 */
+    --accent-2:#38bdf8;  /* sky-400 */
+    --danger:#ef4444;    /* red-500 */
+  }
+  *{box-sizing:border-box}
+  html,body {margin:0;height:100%;background:var(--bg);color:var(--ink);font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, Apple Color Emoji, Segoe UI Emoji; }
+  .wrap {max-width: 920px; margin: 0 auto; padding: 24px;}
+  header {display:flex; gap:16px; align-items:center; margin-bottom:18px;}
+  .logo{width:56px;height:56px; border-radius:12px; background:linear-gradient(135deg,var(--accent),var(--accent-2)); display:grid; place-items:center; font-weight:900; font-size:22px; color:#062; mix-blend:screen}
+  .title h1 {margin:0; font-size:22px;}
+  .title p{margin:2px 0 0; color:var(--muted); font-size:13px}
+  .panel {background:var(--panel); border:1px solid #1f2937; border-radius:14px; padding:16px;}
+  .grid {display:grid; grid-template-columns: 1.1fr .9fr; gap:16px;}
+  .row{display:flex; gap:8px; align-items:center; flex-wrap:wrap}
+  input,select,button,textarea{background:#0b1220; color:var(--ink); border:1px solid #1f2937; border-radius:10px; padding:10px 12px; font-size:14px;}
+  input[type="number"]{width:90px}
+  button{cursor:pointer; border-color:#1f2937}
+  button.primary{background:var(--accent); color:#04130a; font-weight:700}
+  button.ghost{background:#0b1220}
+  button.danger{background:var(--danger); color:#130404}
+  .list{margin-top:10px; display:flex; flex-direction:column; gap:8px; max-height: 360px; overflow:auto; padding-right:2px}
+  .item{display:grid; grid-template-columns: 22px 1fr auto auto auto 28px; gap:10px; align-items:center; background:#0b1220; border:1px solid #1f2937; border-radius:10px; padding:8px 10px;}
+  .item.done{opacity:.6; text-decoration: line-through; }
+  .tag{font-size:12px; color:var(--muted)}
+  .kpi{display:grid; grid-template-columns: repeat(4,1fr); gap:10px; margin-top:10px}
+  .kpi .card{background:#0b1220; border:1px solid #1f2937; border-radius:12px; padding:10px}
+  .kpi .n{font-weight:800; font-size:20px}
+  .right .panel{height:100%}
+  canvas {width:100%; height:220px; background:#0b1220; border-radius:12px}
+  .footnote{color:var(--muted); font-size:12px; margin-top:10px}
+  .small{font-size:12px; color:var(--muted)}
+  .divider{height:1px; background:#1f2937; margin:12px 0}
+  .btns{display:flex; gap:8px; flex-wrap:wrap}
+  @media (max-width: 860px){
+    .grid{grid-template-columns: 1fr}
+  }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="logo">💪</div>
+      <div class="title">
+        <h1>운동 루틴 트래커</h1>
+        <p>오늘 할 운동을 추가하고, 완료 체크하면 자동 기록돼요. (브라우저 <b>localStorage</b>에 저장)</p>
+      </div>
+    </header>
+
+    <div class="grid">
+      <!-- Left: Today Plan -->
+      <section class="left panel">
+        <h3>📅 오늘 계획 추가</h3>
+        <div class="row" style="margin-top:6px">
+          <input id="exName" placeholder="운동명 (예: 스쿼트)" />
+          <input id="exSets" type="number" min="1" value="3" title="세트" />
+          <input id="exReps" type="number" min="1" value="12" title="횟수" />
+          <select id="exPart" title="부위">
+            <option value="전신">전신</option>
+            <option value="하체">하체</option>
+            <option value="상체">상체</option>
+            <option value="가슴">가슴</option>
+            <option value="등">등</option>
+            <option value="어깨">어깨</option>
+            <option value="팔">팔</option>
+            <option value="복근">복근</option>
+            <option value="유산소">유산소</option>
+          </select>
+          <button class="primary" id="addBtn">추가</button>
+        </div>
+        <div class="small">예: 스쿼트 / 4세트 / 10회 / 하체</div>
+        <div class="list" id="todayList"></div>
+
+        <div class="divider"></div>
+        <div class="btns">
+          <button id="saveDay" class="primary">✔️ 오늘 마감 & 기록 저장</button>
+          <button id="clearToday" class="ghost">오늘 목록 비우기</button>
+        </div>
+
+        <div class="kpi">
+          <div class="card"><div class="small">오늘 항목</div><div class="n" id="kpiItems">0</div></div>
+          <div class="card"><div class="small">완료</div><div class="n" id="kpiDone">0</div></div>
+          <div class="card"><div class="small">총 세트</div><div class="n" id="kpiSets">0</div></div>
+          <div class="card"><div class="small">총 반복</div><div class="n" id="kpiReps">0</div></div>
+        </div>
+
+        <p class="footnote">팁: 동일 운동은 여러 번 추가 가능. 체크박스는 완료 표시예요.</p>
+      </section>
+
+      <!-- Right: History & Chart -->
+      <section class="right panel">
+        <h3>📈 주간 기록</h3>
+        <canvas id="chart" width="600" height="240"></canvas>
+        <div class="btns" style="margin-top:8px">
+          <button id="exportData" class="ghost">데이터 내보내기(JSON)</button>
+          <input type="file" id="importFile" style="display:none" accept=".json" />
+          <button id="importData" class="ghost">가져오기(JSON)</button>
+          <button id="resetAll" class="danger">전체 초기화</button>
+        </div>
+        <p class="footnote">막대: 하루 완료한 <b>총 세트 수</b>. JSON으로 백업/복원할 수 있어요.</p>
+      </section>
+    </div>
+  </div>
+
+<script>
+  // ---- Storage Helpers ----
+  const kToday = 'workout_today';
+  const kHist  = 'workout_history'; // array of {date:'YYYY-MM-DD', totalSets:number, items:[...]}
+
+  const $ = (s) => document.querySelector(s);
+  const todayKey = () => new Date().toISOString().slice(0,10); // YYYY-MM-DD
+
+  const loadJSON = (key, def) => {
+    try { return JSON.parse(localStorage.getItem(key)) ?? def; } catch { return def; }
+  };
+  const saveJSON = (key, v) => localStorage.setItem(key, JSON.stringify(v));
+
+  // ---- State ----
+  let today = loadJSON(kToday, []);
+  let history = loadJSON(kHist, []);
+
+  // ---- UI Refs ----
+  const listEl = $('#todayList');
+  const kpiItems = $('#kpiItems');
+  const kpiDone  = $('#kpiDone');
+  const kpiSets  = $('#kpiSets');
+  const kpiReps  = $('#kpiReps');
+
+  // ---- Render Today List ----
+  function renderToday(){
+    listEl.innerHTML = '';
+    let items = 0, done = 0, sets = 0, reps = 0;
+    today.forEach((it, idx)=>{
+      items++;
+      sets += +it.sets;
+      reps += (+it.sets) * (+it.reps);
+
+      const row = document.createElement('div');
+      row.className = 'item' + (it.done ? ' done' : '');
+      row.innerHTML = `
+        <input type="checkbox" ${it.done ? 'checked' : ''} data-idx="${idx}" class="chk" />
+        <div><div><b>${it.name}</b> <span class="tag">· ${it.part}</span></div>
+        <div class="small">${it.sets}세트 × ${it.reps}회</div></div>
+        <button class="ghost dec" data-idx="${idx}" title="세트 -1">-세트</button>
+        <button class="ghost inc" data-idx="${idx}" title="세트 +1">+세트</button>
+        <button class="ghost del" data-idx="${idx}" title="삭제">🗑</button>
+      `;
+      listEl.appendChild(row);
+      if (it.done) done++;
+    });
+    kpiItems.textContent = items;
+    kpiDone.textContent = done;
+    kpiSets.textContent = sets;
+    kpiReps.textContent = reps;
+    saveJSON(kToday, today);
+  }
+
+  // ---- Events ----
+  $('#addBtn').addEventListener('click', ()=>{
+    const name = $('#exName').value.trim();
+    const sets = +$('#exSets').value || 1;
+    const reps = +$('#exReps').value || 1;
+    const part = $('#exPart').value;
+    if(!name) { alert('운동명을 입력하세요.'); return; }
+    today.push({name, sets, reps, part, done:false});
+    $('#exName').value = '';
+    renderToday();
+  });
+
+  listEl.addEventListener('click', (e)=>{
+    const idx = +e.target.getAttribute('data-idx');
+    if (e.target.classList.contains('chk')) { today[idx].done = e.target.checked; }
+    if (e.target.classList.contains('del')) { today.splice(idx,1); }
+    if (e.target.classList.contains('inc')) { today[idx].sets++; }
+    if (e.target.classList.contains('dec')) { today[idx].sets = Math.max(1, today[idx].sets-1); }
+    renderToday();
+  });
+
+  $('#clearToday').addEventListener('click', ()=>{
+    if(confirm('오늘 목록을 비울까요?')){ today = []; renderToday(); }
+  });
+
+  $('#saveDay').addEventListener('click', ()=>{
+    if(today.length===0){ alert('오늘 목록이 비어 있어요.'); return; }
+    const totalSets = today.reduce((a,c)=>a + (+c.sets), 0);
+    // merge if same day already exists
+    const dKey = todayKey();
+    const existing = history.find(h=>h.date===dKey);
+    if (existing){
+      if(!confirm('오늘 기록이 이미 있어요. 세트를 누적 저장할까요?')) return;
+      existing.totalSets += totalSets;
+      existing.items = existing.items.concat(today);
+    } else {
+      history.push({date:dKey, totalSets, items: today});
+    }
+    saveJSON(kHist, history);
+    alert('저장 완료! 주간 기록에 반영됐어요.');
+    today = [];
+    renderToday();
+    drawChart();
+  });
+
+  // ---- Export / Import / Reset ----
+  $('#exportData').addEventListener('click', ()=>{
+    const data = {today, history};
+    const blob = new Blob([JSON.stringify(data, null, 2)], {type:'application/json'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'workout-data.json';
+    a.click();
+    URL.revokeObjectURL(url);
+  });
+  $('#importData').addEventListener('click', ()=> $('#importFile').click());
+  $('#importFile').addEventListener('change', (e)=>{
+    const f = e.target.files[0];
+    if(!f) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try{
+        const data = JSON.parse(reader.result);
+        if(data.today && data.history){
+          today = data.today;
+          history = data.history;
+          saveJSON(kToday, today);
+          saveJSON(kHist, history);
+          renderToday(); drawChart();
+          alert('불러오기 완료!');
+        } else { alert('형식이 올바르지 않아요.'); }
+      } catch { alert('JSON 파싱 오류'); }
+    };
+    reader.readAsText(f);
+  });
+
+  $('#resetAll').addEventListener('click', ()=>{
+    if(confirm('모든 데이터를 초기화할까요?')){
+      today = []; history = [];
+      localStorage.removeItem(kToday);
+      localStorage.removeItem(kHist);
+      renderToday(); drawChart();
+    }
+  });
+
+  // ---- Simple Canvas Chart (bar for last 7 days) ----
+  function drawChart(){
+    const c = document.getElementById('chart');
+    const ctx = c.getContext('2d');
+    const W = c.width, H = c.height;
+    ctx.clearRect(0,0,W,H);
+
+    // last 7 days
+    const days = [...Array(7)].map((_,i)=>{
+      const d = new Date(); d.setDate(d.getDate()- (6-i));
+      const key = d.toISOString().slice(0,10);
+      const label = `${d.getMonth()+1}/${d.getDate()}`;
+      const found = history.find(h=>h.date===key);
+      return {label, value: found ? found.totalSets : 0};
+    });
+
+    const max = Math.max(5, ...days.map(d=>d.value));
+    const pad = 28;
+    const barW = (W - pad*2) / days.length * 0.6;
+    const step = (W - pad*2) / days.length;
+
+    // axes
+    ctx.strokeStyle = '#1f2937';
+    ctx.beginPath();
+    ctx.moveTo(pad, H-pad);
+    ctx.lineTo(W-pad, H-pad);
+    ctx.stroke();
+
+    // bars
+    ctx.fillStyle = '#22c55e';
+    days.forEach((d, i)=>{
+      const x = pad + i*step + (step - barW)/2;
+      const h = (H - pad*2) * (d.value / max);
+      ctx.fillRect(x, H-pad-h, barW, h);
+      // labels
+      ctx.fillStyle = '#9ca3af';
+      ctx.font = '12px sans-serif';
+      ctx.fillText(d.label, x-2, H-pad+14);
+      ctx.fillStyle = '#e5e7eb';
+      if(d.value>0) ctx.fillText(d.value, x, H-pad-h-6);
+      ctx.fillStyle = '#22c55e';
+    });
+  }
+
+  // ---- init ----
+  renderToday();
+  drawChart();
+</script>
+</body>
+</html>
